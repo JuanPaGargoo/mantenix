@@ -34,6 +34,8 @@ h1 { font-size: 1.4rem; margin: 0 0 16px; }
 h2 { font-size: 1.1rem; margin: 24px 0 12px; }
 
 .tarjeta { background: var(--superficie); border: 1px solid var(--borde); border-radius: 8px; padding: 20px; margin-bottom: 16px; }
+/* El relleno de la tarjeta ya separa del borde: el margen superior del primer hijo (un h2) sobra. */
+.tarjeta > :first-child { margin-top: 0; }
 .angosta { max-width: 380px; margin: 48px auto; }
 
 form { display: grid; gap: 12px; }
