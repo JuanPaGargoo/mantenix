@@ -20,7 +20,8 @@
     "dev": "node --env-file-if-exists=.env --watch src/server.js",
     "start": "node src/server.js",
     "test": "node --test \"test/unit/**/*.test.js\"",
-    "test:integracion": "node --env-file-if-exists=.env --test --test-concurrency=1 \"test/integracion/**/*.test.js\"",
+    "test:preparar": "node --env-file-if-exists=.env --env-file=.env.test scripts/test-preparar.js && node --env-file-if-exists=.env --env-file=.env.test scripts/db-bootstrap.js && node --env-file-if-exists=.env --env-file=.env.test scripts/db-migrate.js",
+    "test:integracion": "npm run test:preparar && node --env-file-if-exists=.env --env-file=.env.test --test --test-concurrency=1 \"test/integracion/**/*.test.js\"",
     "demo:p07": "node --env-file-if-exists=.env scripts/demo-p07.js"
   },
   "dependencies": {

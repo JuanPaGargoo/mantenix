@@ -1,5 +1,7 @@
 // Pruebas contra PostgreSQL y DynamoDB Local reales (docker compose).
-// ATENCIÓN: recargan los datos semilla locales. Se niegan a correr contra AWS.
+// Usan su propia base (mantenix_test) y su propia tabla (mantenix-eventos-test), definidas en
+// .env.test: recargan esos datos en cada corrida y nunca tocan los de desarrollo.
+// Se niegan a correr contra AWS o contra una base o tabla que no sea de pruebas.
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import request from 'supertest';
@@ -8,13 +10,14 @@ import { cargarConfig, secreto } from '../../src/config.js';
 import { crearPool, ROLES_DB } from '../../src/db.js';
 import { crearClienteDynamo, crearClienteDynamoBase, crearRepositorioEventos } from '../../src/eventos.js';
 import { crearLogger } from '../../src/logger.js';
-import { exigirEntornoLocal } from '../../scripts/lib/comun.js';
+import { exigirBaseDePruebas, exigirEntornoLocal } from '../../scripts/lib/comun.js';
 import { sembrar } from '../../scripts/lib/semilla.js';
 import { borrarTablaEventos, crearTablaEventos } from '../../scripts/lib/tabla-eventos.js';
 
 const entorno = { ...process.env, SERVE_STATIC: 'false', LOG_LEVEL: 'silent', RATE_LIMIT_LOGIN_MAX: '1000', RATE_LIMIT_API_MAX: '10000' };
 const config = cargarConfig({ ...entorno, COOKIE_SECURE: 'false' });
 exigirEntornoLocal(config);
+exigirBaseDePruebas(config);
 const PASSWORD = secreto('SEED_PASSWORD');
 
 let poolApp;

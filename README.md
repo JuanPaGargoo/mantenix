@@ -31,9 +31,22 @@ Usuarios de prueba (contraseña: `SEED_PASSWORD` en `.env`):
 
 ```bash
 npm test                  # unitarias, sin base de datos
-npm run test:integracion  # P01-P04 y P07 contra los contenedores (recarga los datos semilla)
+npm run test:integracion  # P01-P04 y P07 contra los contenedores, en la base de pruebas
 npm run demo:p07          # evidencia DAC y mínimo privilegio, paso a paso
 ```
+
+Las pruebas de integración no tocan los datos de desarrollo. [.env.test](.env.test) se carga después de `.env` y cambia solo dos valores, sin contraseñas:
+
+| | Desarrollo | Pruebas |
+| --- | --- | --- |
+| Base de PostgreSQL | `mantenix` | `mantenix_test` |
+| Tabla de DynamoDB | `mantenix-eventos` | `mantenix-eventos-test` |
+
+`test:integracion` corre primero `test:preparar`. Ese paso crea `mantenix_test` si no existe y le aplica el mismo bootstrap y las mismas migraciones, así que tiene el mismo esquema y los mismos privilegios. Después, cada corrida recarga los datos semilla solo en la base y la tabla de pruebas.
+
+Dos candados protegen los datos de desarrollo:
+- `exigirEntornoLocal` impide que las pruebas corran contra AWS.
+- `exigirBaseDePruebas` las detiene si la base no termina en `_test` o la tabla no termina en `-test`. Esto cubre el caso de que falte `.env.test` o de que una variable de la terminal lo pise. Las variables de la terminal ganan sobre los archivos `.env`.
 
 ## Base de datos
 

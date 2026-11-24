@@ -11,6 +11,18 @@ export function exigirEntornoLocal(config) {
   }
 }
 
+// Las pruebas de integración vacían tablas, así que además de ser locales deben apuntar a una
+// base y una tabla de pruebas. Si falta .env.test o una variable de la terminal lo pisa, se
+// detienen antes de tocar los datos de desarrollo.
+export function exigirBaseDePruebas(config) {
+  if (!config.db.nombre.endsWith('_test')) {
+    throw new Error(`Pruebas bloqueadas: PGDATABASE=${config.db.nombre} no termina en _test. ¿Falta .env.test?`);
+  }
+  if (!config.aws.tablaEventos.endsWith('-test')) {
+    throw new Error(`Pruebas bloqueadas: DYNAMODB_TABLE=${config.aws.tablaEventos} no termina en -test. ¿Falta .env.test?`);
+  }
+}
+
 export async function conReintentos(fn, { intentos = 15, esperaMs = 1000 } = {}) {
   for (let i = 1; ; i++) {
     try {
