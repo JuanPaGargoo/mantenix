@@ -1,0 +1,41 @@
+{
+  "name": "mantenix",
+  "version": "0.1.0",
+  "private": true,
+  "description": "SaaS multiorganización para gestionar incidencias de mantenimiento en condominios",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "env:local": "node scripts/generar-env.js",
+    "db:up": "docker compose up -d --wait",
+    "db:down": "docker compose down",
+    "db:bootstrap": "node --env-file-if-exists=.env scripts/db-bootstrap.js",
+    "db:migrate": "node --env-file-if-exists=.env scripts/db-migrate.js",
+    "db:purgar-sesiones": "node --env-file-if-exists=.env scripts/db-purgar-sesiones.js",
+    "dynamo:crear-tabla": "node --env-file-if-exists=.env scripts/dynamo-crear-tabla.js",
+    "seed": "node --env-file-if-exists=.env scripts/seed.js",
+    "setup": "npm run db:bootstrap && npm run db:migrate && npm run dynamo:crear-tabla && npm run seed",
+    "dev": "node --env-file-if-exists=.env --watch src/server.js",
+    "start": "node src/server.js",
+    "test": "node --test \"test/unit/**/*.test.js\"",
+    "test:integracion": "node --env-file-if-exists=.env --test --test-concurrency=1 \"test/integracion/**/*.test.js\"",
+    "demo:p07": "node --env-file-if-exists=.env scripts/demo-p07.js"
+  },
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.1176.0",
+    "@aws-sdk/lib-dynamodb": "^3.1176.0",
+    "bcryptjs": "^3.0.3",
+    "cookie-parser": "^1.4.7",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.5",
+    "helmet": "^8.3.0",
+    "pg": "^8.23.1",
+    "pino": "^10.4.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "supertest": "^7.3.2"
+  }
+}

@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Mantenix</title>
+    <link rel="stylesheet" href="/estilos.css" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <header class="barra">
+      <a class="marca" href="#/incidencias">Mantenix</a>
+      <nav id="navegacion" hidden>
+        <a href="#/incidencias">Incidencias</a>
+        <a href="#/miembros" id="enlace-miembros" hidden>Miembros</a>
+      </nav>
+      <div class="sesion">
+        <span id="contexto"></span>
+        <button type="button" id="btn-salir" class="secundario" hidden>Salir</button>
+      </div>
+    </header>
+    <main id="vista" aria-live="polite"></main>
+  </body>
+</html>

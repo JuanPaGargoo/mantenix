@@ -1,0 +1,38 @@
+# Bases de datos para desarrollo local. La API corre fuera de Docker (npm run dev),
+# igual que en EC2, donde la ejecuta systemd.
+# Los puertos se publican solo en 127.0.0.1: nada queda expuesto a la red local.
+name: mantenix
+
+services:
+  postgres:
+    image: postgres:17.12-alpine
+    environment:
+      POSTGRES_USER: ${DB_MASTER_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_MASTER_PASSWORD:?Falta DB_MASTER_PASSWORD en .env (npm run env:local)}
+      POSTGRES_DB: ${PGDATABASE:-mantenix}
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+    ports:
+      - "127.0.0.1:${PGPORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  dynamodb:
+    image: amazon/dynamodb-local:3.3.2
+    # -sharedDb: una sola base sin importar región o credenciales; -dbPath: persiste en disco.
+    command: -jar DynamoDBLocal.jar -sharedDb -dbPath ./data
+    working_dir: /home/dynamodblocal
+    # La imagen corre con un usuario sin privilegios que no puede escribir en la carpeta
+    # montada desde el host; como root sí puede. Aceptable solo para desarrollo local.
+    user: root
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ./.data/dynamodb:/home/dynamodblocal/data
+
+volumes:
+  pgdata:
