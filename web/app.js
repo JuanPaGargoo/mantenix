@@ -47,7 +47,7 @@ async function api(metodo, ruta, cuerpo) {
   return datos;
 }
 
-const mostrar = (...nodos) => vista.replaceChildren(...nodos);
+const mostrar = (...nodos) => vista.replaceChildren(...nodos.filter((n) => n != null && n !== false));
 const mensaje = (texto, tipo = 'error') => h('div', { class: `mensaje ${tipo}`, role: tipo === 'error' ? 'alert' : 'status' }, texto);
 const fecha = (iso) => new Date(iso).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' });
 const etiquetaEstado = (estado) => h('span', { class: `etiqueta estado-${estado}` }, ESTADOS[estado] ?? estado);
