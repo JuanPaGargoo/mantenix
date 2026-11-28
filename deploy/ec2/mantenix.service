@@ -1,0 +1,37 @@
+[Unit]
+Description=Mantenix (API de incidencias)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=mantenix
+Group=mantenix
+WorkingDirectory=/opt/mantenix/actual
+EnvironmentFile=/etc/mantenix/mantenix.env
+# La contraseña de la cuenta de ejecución sale de Secrets Manager al arrancar y vive solo en /run (memoria).
+ExecStartPre=+/opt/mantenix/bin/leer-secretos.sh
+EnvironmentFile=-/run/mantenix-secretos/app.env
+ExecStart=__NODE__ src/server.js
+ExecStopPost=+/usr/bin/rm -f /run/mantenix-secretos/app.env
+Restart=on-failure
+RestartSec=5
+StandardOutput=append:/var/log/mantenix/app.log
+StandardError=append:/var/log/mantenix/app.log
+
+# Endurecimiento: el proceso no puede escalar privilegios ni escribir en el sistema.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

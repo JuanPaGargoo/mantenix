@@ -142,3 +142,50 @@ Todas las variables están documentadas en [.env.example](.env.example). En AWS 
 | `DYNAMODB_ENDPOINT` | Vacía. El SDK usa el rol IAM de la EC2 |
 | `TRUST_PROXY` | `2` (Nginx y CloudFront delante de la API) |
 | `SERVE_STATIC` | `false`. Los estáticos salen de S3 por CloudFront |
+
+## Despliegue en AWS
+
+Región `us-east-2`; solo el certificado de CloudFront vive en `us-east-1`. Todo lleva la etiqueta `Proyecto=mantenix`.
+
+```text
+usuario ──HTTPS──▶ CloudFront (app.juanpagargoo.dev, certificado de ACM)
+                     ├─ /*      ──OAC──▶ S3 mantenix-static-<cuenta> (privado, SSE-S3)
+                     └─ /api/*  ──HTTPS + cabecera secreta──▶ EC2 (origen-api.juanpagargoo.dev)
+                                         Nginx (Let's Encrypt) ──▶ Node 127.0.0.1:3000 (usuario mantenix)
+                                           ├─ TLS verify-full ──▶ RDS PostgreSQL 17 (subred privada)
+                                           └─ rol IAM ──▶ DynamoDB mantenix-eventos (PutItem y Query)
+```
+
+| Componente | Configuración |
+| --- | --- |
+| VPC `10.20.0.0/16` | Subred pública (EC2) y dos privadas sin ruta a internet (RDS) |
+| Grupo `mantenix-ec2` | Entrada 443 solo desde la lista de prefijos `com.amazonaws.global.cloudfront.origin-facing`. Sin puerto 22: la EC2 se administra con Session Manager y Run Command |
+| Grupo `mantenix-rds` | Entrada 5432 solo desde el grupo `mantenix-ec2` |
+| EC2 t3.micro (Amazon Linux 2023) | IMDSv2 obligatorio, disco gp3 cifrado, créditos de CPU en modo estándar, IP elástica |
+| Rol `mantenix-ec2-role` | `dynamodb:PutItem` y `dynamodb:Query` sobre la tabla, `GetSecretValue` sobre `mantenix/app`, escritura en `/mantenix/*` de CloudWatch Logs y `AmazonSSMManagedInstanceCore` |
+| RDS `mantenix-db` | PostgreSQL 17, db.t4g.micro, cifrada, sin acceso público, `rds.force_ssl = 1`, respaldos de 1 día. RDS genera y guarda la contraseña maestra en Secrets Manager |
+| Secreto `mantenix/app` | Contraseñas de `mantenix_migrator`, `mantenix_app`, `auditor_demo`, de los usuarios de prueba y la cabecera secreta del origen |
+| DynamoDB `mantenix-eventos` | Bajo demanda, cifrada con KMS, PITR activo |
+| CloudFront | Por defecto → S3 con OAC (`CachingOptimized` y cabeceras de seguridad); `/api/*` → origen HTTPS sin caché (`CachingDisabled`, `AllViewerExceptHostHeader`) |
+| CloudWatch Logs | `/mantenix/app` (líneas de pino con `request_id`) y `/mantenix/nginx` (acceso en JSON con el mismo `request_id` y el `cf_id` de CloudFront) |
+
+### Servidor (carpeta `deploy/ec2`)
+
+Los scripts corren como root con Run Command; ninguno guarda contraseñas en disco.
+
+| Archivo | Qué hace |
+| --- | --- |
+| `preparar-servidor.sh <dominio> <endpoint RDS>` | Instala Nginx, Node 24, cliente de PostgreSQL 17, certbot y el agente de CloudWatch; crea el usuario `mantenix` (sin shell ni sudo); escribe `/etc/mantenix/mantenix.env` (sin secretos) y la CA de RDS |
+| `mantenix.service` | Corre la API como `mantenix` con el sistema de archivos en solo lectura. `leer-secretos.sh` deja la contraseña de ejecución en `/run` (memoria) al arrancar |
+| `desplegar.sh <paquete> <versión>` | Instala la versión en `/opt/mantenix/releases/<versión>` (propiedad de root), cambia el enlace `actual` y reinicia |
+| `certificado.sh <dominio>` | Obtiene el certificado de Let's Encrypt y activa HTTPS. El puerto 80 se abre solo mientras dura y se cierra después |
+| `admin.sh bootstrap <arn>` \| `migrate` \| `seed` \| `semilla-password` \| `demo-p07` | Tareas de base de datos: cada una recibe de Secrets Manager solo la contraseña que necesita |
+
+Primer despliegue:
+
+1. Empaquetar el repositorio sin `.env`, `node_modules` ni pruebas, subirlo al bucket privado `mantenix-despliegue-<cuenta>` y descargarlo en la EC2 con una URL firmada de 15 minutos (el rol de la EC2 no tiene permisos de S3).
+2. `preparar-servidor.sh` y `desplegar.sh`.
+3. Dar al rol un permiso temporal sobre el secreto maestro de RDS, correr `admin.sh bootstrap <arn>`, `migrate` y `seed`, y retirar el permiso.
+4. Registros DNS: `origen-api` (A → IP elástica), validación de ACM (CNAME) y `app` (CNAME → CloudFront).
+5. Abrir el 80, `certificado.sh origen-api.juanpagargoo.dev`, cerrar el 80.
+6. Subir `web/` al bucket de estáticos e invalidar `/*` en CloudFront si cambió.
